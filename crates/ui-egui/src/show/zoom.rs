@@ -14,7 +14,9 @@ impl Show {
     }
 
     /// Open only the grid of the window that received the command.
-    pub(super) fn open_grid(&mut self, presenter: bool) {
+    /// The grid starts on the current slide's section (#1544).
+    pub(super) fn open_grid(&mut self, presenter: bool, doc: &Presentation) {
+        self.grid_filter = crate::sections::current_filter(doc, self.state.slide);
         if presenter {
             self.presenter_grid = true;
         } else {
@@ -100,12 +102,15 @@ impl Show {
     }
 
     /// Snapshot the show for automation, laying out an open grid from this request's room.
-    pub fn showing_value(&self, ctx: &egui::Context, n_slides: usize, aspect: f32, full: Rect, now: f64) -> serde_json::Value {
+    pub fn showing_value(&self, ctx: &egui::Context, doc: &Presentation, full: Rect, now: f64) -> serde_json::Value {
+        let filter = crate::sections::valid(doc, self.grid_filter);
         let mut value = json!({
             "slide": self.state.slide,
             "step": self.state.step,
             "ended": self.ended,
             "grid": self.grid,
+            "gridFilter": filter,
+            "sections": crate::sections::tabs(doc).into_iter().map(|(filter, name, count)| json!({"filter": filter, "name": name, "count": count})).collect::<Vec<_>>(),
             "zoomArm": self.zoom_arm,
             "blank": self.blank_name(),
             "zoom": self.zoom_window().map(|window| json!({
@@ -120,10 +125,16 @@ impl Show {
             "goto": if self.goto.is_empty() { None } else { Some(self.goto.clone()) },
         });
         if self.grid {
-            let slides = grid_indices(n_slides);
-            let cells = super::grid::cells(ctx, &craft::ui::runtime::env::Env::of_root(ctx), full, n_slides, aspect);
+            let slides = crate::sections::grid_slides(doc, filter);
+            let cells = super::grid::cells(ctx, &craft::ui::runtime::env::Env::of_root(ctx), full, doc, &slides, slide_aspect(doc));
+            // The cells the grid shows before it is scrolled.
             value["cells"] = serde_json::Value::Array(
-                slides.iter().zip(cells).map(|(i, rect)| json!({"slide": i, "x": rect.center().x, "y": rect.center().y})).collect(),
+                slides
+                    .iter()
+                    .zip(cells)
+                    .filter(|(_, rect)| full.contains(rect.center()))
+                    .map(|(i, rect)| json!({"slide": i, "x": rect.center().x, "y": rect.center().y}))
+                    .collect(),
             );
         }
         value
@@ -139,7 +150,7 @@ pub(super) const GOTO_DIGITS: usize = 4;
 /// Click magnification relative to the current fitted zoom.
 pub(super) const ZOOM_SCALE: f64 = 2.0;
 
-/// Maximum number of slides offered by the overview grid.
+/// Slides whose thumbnails go to the browser's presenter popup grid; the native grids scroll through every slide.
 pub(crate) const GRID_CAP: usize = 48;
 
 /// The slide aspect used by previews and the overview grid.

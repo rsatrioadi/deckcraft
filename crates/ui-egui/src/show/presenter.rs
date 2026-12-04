@@ -133,7 +133,7 @@ pub(super) fn presenter_pass(ui: &mut Ui, app: &mut crate::SlideApp, show: &mut 
                     None => NextPic::End,
                     Some(_) => show.frames.next_texture().map_or(NextPic::Pending, NextPic::Shown),
                 },
-                slides: super::GridSource::Deck { doc, thumbs: &thumbs, source: &source },
+                slides: super::GridSource::Deck { doc, thumbs: &thumbs, source: &source, filter: show.grid_filter },
             };
             ViewportWindow::new(Word::plain("Presenter View — DeckCraft"))
                 .kind(ViewportWindowKind::App)
@@ -193,6 +193,7 @@ fn apply_command(show: &mut Show, doc: &Arc<Presentation>, now: f64, command: Co
             let action = show.state.goto(doc, slide);
             return show.apply(action, doc, now);
         }
+        Command::GridFilter { filter } => show.grid_filter = crate::sections::valid(doc, filter),
         Command::Resync => show.remote_images.resend(),
         _ => {}
     }

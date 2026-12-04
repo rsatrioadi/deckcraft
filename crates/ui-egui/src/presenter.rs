@@ -148,6 +148,11 @@ pub enum Command {
         /// Zero-based slide index.
         slide: usize,
     },
+    /// A section tab picked in the presenter window's All slides grid (#1544).
+    GridFilter {
+        /// The section shown.
+        filter: crate::sections::GridFilter,
+    },
     /// The window missed a snapshot (its inbox was full): the audience sends every image again.
     Resync,
 }

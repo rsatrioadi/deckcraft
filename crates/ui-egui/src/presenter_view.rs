@@ -127,10 +127,14 @@ pub fn presenter_body(ui: &mut egui::Ui, _cx: &mut BodyCx<'_>, model: &Presenter
             let aspect = slide_aspect(model.aspect);
             if model.grid {
                 let slides = match &model.slides {
-                    GridSource::Deck { doc, thumbs, source } => GridSource::Deck { doc, thumbs, source },
+                    GridSource::Deck { doc, thumbs, source, filter } => GridSource::Deck { doc, thumbs, source, filter: *filter },
                     GridSource::Pictures(pictures) => GridSource::Pictures(pictures),
                 };
-                if let Some(slide) = crate::show::grid::sheet(ui, slides, model.slide, aspect) {
+                let sheet = crate::show::grid::sheet(ui, slides, model.slide, aspect);
+                if let Some(filter) = sheet.filter {
+                    out.push(Command::GridFilter { filter });
+                }
+                if let Some(slide) = sheet.picked {
                     out.push(Command::Goto { slide });
                 }
             } else {

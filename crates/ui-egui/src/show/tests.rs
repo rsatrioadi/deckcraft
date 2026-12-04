@@ -259,8 +259,7 @@ fn the_reported_grid_cells_are_the_drawn_tiles() {
     harness.state_mut().show = Some(show);
     harness.run_steps(2);
     let ctx = harness.ctx.clone();
-    let value =
-        harness.state().show.as_ref().unwrap().showing_value(&ctx, doc.slides.len(), super::zoom::slide_aspect(&doc), ctx.content_rect(), 0.0);
+    let value = harness.state().show.as_ref().unwrap().showing_value(&ctx, &doc, ctx.content_rect(), 0.0);
     let cells = value["cells"].as_array().expect("the grid reports its cells");
     assert_eq!(cells.len(), doc.slides.len());
     for cell in cells {
@@ -269,6 +268,42 @@ fn the_reported_grid_cells_are_the_drawn_tiles() {
         let tile = harness.get_by_label(&(slide + 1).to_string()).rect();
         assert!(tile.contains(at) && tile.center().distance(at) < 1.0, "slide {}: reported {at:?}, drawn {tile:?}", slide + 1);
     }
+}
+
+/// #1544: the All slides grid lists every slide, past the old 48, opens on the current slide's section, and its
+/// section tabs switch what it lists.
+#[test]
+fn the_grid_opens_on_the_slides_section_and_its_tabs_switch_sections() {
+    use egui_kittest::kittest::Queryable;
+
+    let mut session = deckcraft_engine::Session::with_new();
+    for _ in 0..59 {
+        session.execute("slide.new", &json!({})).unwrap();
+    }
+    let mut doc = (*session.active().unwrap().doc).clone();
+    let ids: Vec<_> = doc.slides.iter().map(|slide| slide.id).collect();
+    doc.sections.push(deckcraft_model::Section { name: "Intro".into(), slides: ids[..10].to_vec() });
+    doc.sections.push(deckcraft_model::Section { name: "Demo".into(), slides: ids[10..].to_vec() });
+    let doc = std::sync::Arc::new(doc);
+    session.active_mut().unwrap().doc = doc.clone();
+    let mut harness = harness_with(session, Services::default(), egui_kittest::Harness::builder().with_size(vec2(1100.0, 700.0)), |_| {});
+    harness.state_mut().show = Some(Show::new(&doc, 12, false, false));
+    harness.run_steps(2);
+    harness.key_press(egui::Key::G);
+    harness.run_steps(3);
+    let show = harness.state().show.as_ref().unwrap();
+    assert!(show.grid);
+    assert_eq!(show.grid_filter, crate::sections::GridFilter::Section(1), "the grid opens on slide 13's section");
+    assert_eq!(crate::sections::grid_slides(&doc, crate::sections::GridFilter::All).len(), 60, "no cap at 48");
+    harness.get_by_label("Intro (10)").click();
+    harness.run_steps(3);
+    let show = harness.state().show.as_ref().unwrap();
+    assert_eq!(show.grid_filter, crate::sections::GridFilter::Section(0));
+    let ctx = harness.ctx.clone();
+    let value = show.showing_value(&ctx, &doc, ctx.content_rect(), 0.0);
+    let slides: Vec<u64> = value["cells"].as_array().unwrap().iter().map(|cell| cell["slide"].as_u64().unwrap()).collect();
+    assert!(!slides.is_empty() && slides.iter().all(|slide| *slide < 10), "Intro lists only its slides: {slides:?}");
+    assert_eq!(value["sections"].as_array().unwrap().len(), 3);
 }
 
 /// A silent mono 8 kHz WAV, so the clip has a real duration to seek in.

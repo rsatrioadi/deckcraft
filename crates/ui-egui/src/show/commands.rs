@@ -210,7 +210,7 @@ pub(crate) fn run_command(
                     show.grid = false;
                 }
             } else {
-                show.open_grid(presenter);
+                show.open_grid(presenter, doc);
             }
             None
         }

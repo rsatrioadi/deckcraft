@@ -68,6 +68,8 @@ pub struct Show {
     pub grid: bool,
     /// The Presenter View's own See All Slides: the grid replaces the slide and notes in that window only; the audience keeps the slide.
     pub presenter_grid: bool,
+    /// The section the All Slides grids show (#1544); both windows' grids share it.
+    pub grid_filter: crate::sections::GridFilter,
     /// The next click on the slide zooms in there.
     pub zoom_arm: bool,
     pen: bool,
@@ -229,6 +231,7 @@ impl Show {
             blank: None,
             grid: false,
             presenter_grid: false,
+            grid_filter: crate::sections::GridFilter::All,
             zoom_arm: false,
             pen: false,
             laser: false,
