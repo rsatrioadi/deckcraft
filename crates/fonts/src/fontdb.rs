@@ -1780,7 +1780,9 @@ mod fallback_coverage_tests {
         const PREFERRED: &str = "Arial Unicode MS";
         const OTHER: &str = "Noto Color Emoji";
         let dir = std::env::temp_dir().join(format!("dc-fallback-cov-{}", std::process::id()));
-        std::fs::create_dir(&dir).unwrap();
+        // A failed earlier run with the same pid leaves its folder behind (#2761).
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
         let preferred = dir.join("z-preferred.ttf");
         let utf16 = |name: &str| name.encode_utf16().flat_map(u16::to_be_bytes).collect::<Vec<_>>();
         let fixture = |family: &str, map_b: bool| {
