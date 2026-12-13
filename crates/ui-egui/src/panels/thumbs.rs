@@ -659,4 +659,46 @@ mod tests {
         assert_eq!(snapshot(h.state()), before, "neither presentation changes order or gains an undo step");
         Ok(())
     }
+
+    /// The slide pane's wheel is its own: scrolling it, with a mouse or a trackpad that drifts sideways, never moves
+    /// the ribbon's group row, even when that row is wider than the window and can scroll.
+    #[test]
+    fn scrolling_the_slide_pane_leaves_the_ribbon_where_it_was() -> Result<(), String> {
+        let mut h = crate::test_harness::harness_framed(
+            slides(30)?,
+            Services::default(),
+            Harness::builder().with_size(vec2(700.0, 800.0)).with_step_dt(1.0 / 60.0),
+            |app, ui| {
+                app.logic(ui.ctx());
+                app.ui(ui);
+            },
+        );
+        h.run_steps(3);
+        let ctx = h.ctx.clone();
+        let ribbon = |h: &Harness<'_, Framed>| crate::ribbon::scroll_position(h.state(), &ctx);
+        let start = ribbon(&h);
+        let pane = view(&h);
+        let cases: [(&str, egui::Vec2, MouseWheelSource, Modifiers); 5] = [
+            ("mouse wheel", vec2(0.0, -120.0), MouseWheelSource::Wheel, Modifiers::NONE),
+            ("trackpad drifting left", vec2(-6.0, -60.0), MouseWheelSource::Trackpad, Modifiers::NONE),
+            ("trackpad drifting right", vec2(6.0, 60.0), MouseWheelSource::Trackpad, Modifiers::NONE),
+            ("trackpad sideways", vec2(-60.0, -4.0), MouseWheelSource::Trackpad, Modifiers::NONE),
+            ("Shift wheel", vec2(0.0, -120.0), MouseWheelSource::Wheel, Modifiers::SHIFT),
+        ];
+        for (case, delta, source, modifiers) in cases {
+            let first = tile(&h, 1);
+            h.hover_at(pane.center());
+            h.run_steps(1);
+            for _ in 0..4 {
+                h.event(Event::MouseWheel { unit: MouseWheelUnit::Point, delta, modifiers, phase: egui::TouchPhase::Move, source });
+                h.run_steps(1);
+            }
+            h.run_steps(30);
+            assert_eq!(ribbon(&h), start, "{case} over the slide pane leaves the ribbon row alone");
+            if case == "mouse wheel" {
+                assert_ne!(tile(&h, 1), first, "the mouse wheel scrolls the slide pane");
+            }
+        }
+        Ok(())
+    }
 }
